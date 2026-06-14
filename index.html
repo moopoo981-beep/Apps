@@ -331,6 +331,91 @@
     .price { color: var(--pink); font-weight: 900; font-size: 24px; }
     .product button { width: 100%; }
 
+    /* จัดระเบียบการ์ดสินค้า API */
+    .product { display: flex; flex-direction: column; gap: 12px; }
+    .product-top { display: flex; align-items: flex-start; gap: 12px; }
+    .product-thumb {
+      width: 76px;
+      height: 76px;
+      border-radius: 18px;
+      object-fit: contain;
+      flex: 0 0 76px;
+      background: rgba(255,255,255,.92);
+      border: 1px solid rgba(65,37,73,.10);
+      padding: 8px;
+    }
+    .product-thumb.placeholder {
+      display: grid;
+      place-items: center;
+      font-size: 30px;
+      color: #9f83ff;
+      background: rgba(123,76,255,.08);
+    }
+    .product-head { min-width: 0; flex: 1; }
+    .product-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .mini-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .mini-pill.api { background: rgba(36,194,142,.14); color: #0f8a62; }
+    .mini-pill.stock { background: rgba(123,76,255,.10); color: #6b48dd; }
+    .product-title {
+      margin: 0;
+      line-height: 1.35;
+      font-size: 18px;
+      overflow-wrap: anywhere;
+    }
+    .product-desc {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.65;
+      white-space: pre-line;
+      display: -webkit-box;
+      -webkit-line-clamp: 5;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-height: 110px;
+    }
+    .product-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .product-meta .price { margin: 0; }
+    .price small {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+      margin-top: 2px;
+    }
+    .product-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: auto;
+    }
+    .detail-btn {
+      background: #fff;
+      color: #6d3ecf;
+      border: 1px solid rgba(109,62,207,.18);
+      box-shadow: none;
+    }
+    .detail-btn:hover { background: rgba(123,76,255,.06); }
+    @media (max-width: 640px) {
+      .product-top { align-items: center; }
+      .product-thumb { width: 66px; height: 66px; flex-basis: 66px; }
+      .product-desc { min-height: auto; -webkit-line-clamp: 4; }
+      .product-actions { grid-template-columns: 1fr; }
+    }
+
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -532,6 +617,37 @@
       border-radius: 16px;
       border: 1px solid rgba(255,255,255,.08);
       line-height: 1.55;
+    }
+    .order-result-box {
+      word-break: break-word;
+      background: #24152a;
+      color: #fff0fa;
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.08);
+      line-height: 1.65;
+      overflow: hidden;
+    }
+    .order-result-box p,
+    .order-result-box h4,
+    .order-result-box h5 { margin: 8px 0; }
+    .order-result-box img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 10px 0;
+      border-radius: 12px;
+    }
+    .order-result-box .badge,
+    .order-result-box .byshop1 {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 88, 120, .22);
+      color: #ffd9e2;
+      font-weight: 800;
     }
     hr { border: 0; height: 1px; background: var(--line); margin: 18px 0; }
 
@@ -1480,6 +1596,15 @@
           <div class="admin-section full">
             <h3>🛍️ เพิ่ม / แก้ไขสินค้า</h3>
             <p class="muted">เพิ่มสินค้าใหม่ แก้ชื่อ ราคา รายละเอียด หมวดหมู่ หรือปิดการขายชั่วคราวได้เลย</p>
+            <div style="margin:14px 0 18px; padding:14px; border:1px solid rgba(148,163,184,.35); border-radius:14px; background:rgba(248,250,252,.8);">
+              <strong>🔄 ซิงก์สินค้า ByShop อัตโนมัติ</strong>
+              <p class="muted" style="margin:6px 0 10px;">กดเพื่อดึงรายการสินค้าจาก ByShop เข้าหน้าเว็บนี้อัตโนมัติ ระบบจะสร้าง/อัปเดตสินค้าเป็นประเภท API ByShop ให้เลย</p>
+              <div class="inline-actions">
+                <button type="button" onclick="syncByShopProducts()">ซิงก์สินค้า ByShop</button>
+                <button type="button" class="secondary" onclick="loadAdminProducts()">รีเฟรชรายการสินค้า</button>
+              </div>
+              <div id="byshopSyncResult" class="muted" style="margin-top:10px;"></div>
+            </div>
             <div class="form-grid">
               <div>
                 <label>หมวดสินค้า</label>
@@ -1490,7 +1615,12 @@
                 <select id="newProductType">
                   <option value="stock">ส่งสต๊อกอัตโนมัติ</option>
                   <option value="manual">รอแอดมินทำรายการ</option>
+                  <option value="api">API ByShop</option>
                 </select>
+              </div>
+              <div>
+                <label>รหัสสินค้า ByShop</label>
+                <input id="newProductApiId" placeholder="ใส่ id สินค้าจาก ByShop" />
               </div>
               <div class="full">
                 <label>ชื่อสินค้า</label>
@@ -1532,7 +1662,12 @@
                   <select id="editProductType">
                     <option value="stock">ส่งสต๊อกอัตโนมัติ</option>
                     <option value="manual">รอแอดมินทำรายการ</option>
+                    <option value="api">API ByShop</option>
                   </select>
+                </div>
+                <div>
+                  <label>รหัสสินค้า ByShop</label>
+                  <input id="editProductApiId" placeholder="ใส่ id สินค้าจาก ByShop" />
                 </div>
                 <div class="full">
                   <label>ชื่อสินค้า</label>
@@ -1734,6 +1869,170 @@ email2@gmail.com / pass456 / โปรไฟล์ 2 / PIN 2222 / หมด 12-1
       '"': "&quot;",
       "'": "&#039;"
     }[char]));
+  }
+
+  function decodeHTML(value) {
+    const textarea = document.createElement("textarea");
+    textarea.innerHTML = String(value ?? "");
+    return textarea.value;
+  }
+
+  function cleanProductDescription(raw) {
+    const holder = document.createElement("div");
+    holder.innerHTML = decodeHTML(raw);
+    let text = holder.innerText || holder.textContent || "";
+    text = text
+      .replace(/\\r\\n|\\n|\\r/g, "\n")
+      .replace(/▶/g, "•")
+      .replace(/[ \t]+/g, " ")
+      .replace(/ *\n */g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    return text || "รายละเอียดจะแจ้งหลังสั่งซื้อ";
+  }
+
+  function getExcerpt(text, maxLength = 190) {
+    const normalized = String(text ?? "").replace(/\s+/g, " ").trim();
+    if (normalized.length <= maxLength) return normalized;
+    return normalized.slice(0, maxLength).trim() + "...";
+  }
+
+  function safeJSONParse(value) {
+    try {
+      return JSON.parse(value);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function findInfoValue(obj) {
+    if (!obj || typeof obj !== "object") return "";
+    const directKeys = ["info", "product_info", "productInfo", "account", "data"];
+    for (const key of directKeys) {
+      if (typeof obj[key] === "string" && obj[key].trim()) return obj[key];
+      if (obj[key] && typeof obj[key] === "object") {
+        const nested = findInfoValue(obj[key]);
+        if (nested) return nested;
+      }
+    }
+    return "";
+  }
+
+  function extractJSONInfoFromText(text) {
+    const apiLabelIndex = text.indexOf("ข้อมูลสินค้า API:");
+    const jsonText = apiLabelIndex >= 0
+      ? text.slice(apiLabelIndex + "ข้อมูลสินค้า API:".length).trim()
+      : text.trim();
+
+    const parsed = safeJSONParse(jsonText);
+    const parsedInfo = findInfoValue(parsed);
+    if (parsedInfo) return parsedInfo;
+
+    const match = jsonText.match(/"info"\s*:\s*"((?:\\.|[^"\\])*)"/s);
+    if (match) {
+      const decoded = safeJSONParse(`"${match[1]}"`);
+      if (typeof decoded === "string" && decoded.trim()) return decoded;
+    }
+
+    return "";
+  }
+
+  function extractOrderProductInfo(raw) {
+    if (raw === null || raw === undefined || raw === "") return "-";
+
+    if (typeof raw === "object") {
+      const objectInfo = findInfoValue(raw);
+      if (objectInfo) return String(objectInfo).trim();
+      return JSON.stringify(raw, null, 2);
+    }
+
+    const text = String(raw).trim();
+    if (!text) return "-";
+
+    const parsedWhole = safeJSONParse(text);
+    const wholeInfo = findInfoValue(parsedWhole);
+    if (wholeInfo) return String(wholeInfo).trim();
+
+    const productLabel = "ข้อมูลสินค้า:";
+    const productIndex = text.indexOf(productLabel);
+    if (productIndex >= 0) {
+      let productInfo = text.slice(productIndex + productLabel.length).trim();
+      const stopLabels = ["ราคา API:", "เวลา API:", "ข้อมูลสินค้า API:"];
+      let cutAt = productInfo.length;
+      for (const label of stopLabels) {
+        const position = productInfo.indexOf(label);
+        if (position >= 0 && position < cutAt) cutAt = position;
+      }
+      productInfo = productInfo.slice(0, cutAt).trim();
+      if (productInfo) return productInfo;
+    }
+
+    const apiInfo = extractJSONInfoFromText(text);
+    if (apiInfo) return String(apiInfo).trim();
+
+    return text;
+  }
+
+  function sanitizeOrderProductHTML(rawInfo) {
+    const normalized = decodeHTML(rawInfo)
+      .replace(/\\r\\n|\\n|\\r/g, "\n")
+      .replace(/\r\n|\r|\n/g, "<br>");
+
+    const holder = document.createElement("div");
+    holder.innerHTML = normalized;
+
+    holder.querySelectorAll("script, style, iframe, object, embed, link, meta").forEach(el => el.remove());
+
+    const allowedTags = new Set(["br", "p", "img", "h4", "h5", "b", "strong", "u", "i", "span", "em", "small", "div"]);
+    holder.querySelectorAll("*").forEach(el => {
+      const tag = el.tagName.toLowerCase();
+      if (!allowedTags.has(tag)) {
+        const textNode = document.createTextNode(el.textContent || "");
+        el.replaceWith(textNode);
+        return;
+      }
+
+      [...el.attributes].forEach(attr => {
+        const name = attr.name.toLowerCase();
+        const value = attr.value.trim();
+
+        if (name.startsWith("on") || name === "style") {
+          el.removeAttribute(attr.name);
+          return;
+        }
+
+        if (tag === "img") {
+          if (name === "src") {
+            const isSafeSrc = value.startsWith("https://") || value.startsWith("http://") || value.startsWith("//") || value.startsWith("/") || value.startsWith("data:image/");
+            if (!isSafeSrc) el.removeAttribute(attr.name);
+            return;
+          }
+          if (["width", "height", "alt", "loading", "class"].includes(name)) return;
+          el.removeAttribute(attr.name);
+          return;
+        }
+
+        if (["class", "aria-hidden", "title"].includes(name)) return;
+        el.removeAttribute(attr.name);
+      });
+    });
+
+    return holder.innerHTML.trim();
+  }
+
+  function renderOrderProductInfo(raw) {
+    const info = extractOrderProductInfo(raw);
+    if (!info || info === "-") return "-";
+    return sanitizeOrderProductHTML(info) || escapeHTML(info);
+  }
+
+  function showProductDetails(name, description) {
+    const detail = cleanProductDescription(description);
+    openDialog({
+      title: name || "รายละเอียดสินค้า",
+      message: detail,
+      mode: "confirm"
+    });
   }
 
   async function copyFromElement(elementId) {
@@ -1947,10 +2246,12 @@ await loadAdminStockItems();
     const groups = new Map();
     allProductsCache.forEach(item => {
       const name = item.category_name || "อื่น ๆ";
-      if (!groups.has(name)) groups.set(name, { name, count: 0, stock: 0, minPrice: null });
+      if (!groups.has(name)) groups.set(name, { name, count: 0, stock: 0, apiCount: 0, minPrice: null });
       const group = groups.get(name);
+      const isApiProduct = item.product_type === "api";
       group.count += 1;
-      group.stock += Number(item.stock_count || 0);
+      group.stock += isApiProduct ? 0 : Number(item.stock_count || 0);
+      if (isApiProduct) group.apiCount += 1;
       const price = Number(item.price || 0);
       group.minPrice = group.minPrice === null ? price : Math.min(group.minPrice, price);
     });
@@ -1968,7 +2269,7 @@ await loadAdminStockItems();
       <div class="category-card" onclick="openProductCategory('${encodeURIComponent(cat.name)}')">
         <div class="cat-icon">${getCategoryIcon(cat.name)}</div>
         <h3>${escapeHTML(cat.name)}</h3>
-        <div class="cat-meta">มี ${cat.count} รายการ • สต๊อกรวม ${cat.stock} ชิ้น</div>
+        <div class="cat-meta">มี ${cat.count} รายการ • ${cat.apiCount ? `API ${cat.apiCount} รายการ • ` : ""}สต๊อกรวม ${cat.stock} ชิ้น</div>
         <div class="pill-row">
           <span class="mini-pill">เริ่ม ${Number(cat.minPrice || 0).toFixed(2)} พอยต์</span>
           <span class="mini-pill">แตะเพื่อดูสินค้า</span>
@@ -2004,27 +2305,127 @@ await loadAdminStockItems();
   function renderProductsGrid(products) {
     const html = products.map(item => {
       const stockCount = Number(item.stock_count || 0);
-      const hasStock = stockCount > 0;
+      const isApiProduct = item.product_type === "api";
+      const hasStock = isApiProduct || stockCount > 0;
+      const cleanDesc = cleanProductDescription(item.description || "");
+      const shortDesc = getExcerpt(cleanDesc, 190);
+      const thumb = item.image_url
+        ? `<img class="product-thumb" src="${escapeHTML(item.image_url)}" alt="${escapeHTML(item.product_name)}" loading="lazy">`
+        : `<div class="product-thumb placeholder">🛍️</div>`;
+      const encodedName = encodeURIComponent(item.product_name || "รายละเอียดสินค้า");
+      const encodedDesc = encodeURIComponent(item.description || "");
+
       return `
       <div class="product ${hasStock ? "" : "is-soldout"}">
-        <span class="status-pill">${escapeHTML(item.category_name || "อื่น ๆ")}</span>
-        <h3 style="margin-top:12px;">${escapeHTML(item.product_name)}</h3>
-        <p>${escapeHTML(item.description || "รายละเอียดจะแจ้งหลังสั่งซื้อ")}</p>
-        <p class="price">${Number(item.price).toFixed(2)} พอยต์</p>
-        <div class="stock-badge ${hasStock ? "in-stock" : "out-stock"}">
-          ${hasStock ? `พร้อมซื้อ • เหลือ ${stockCount} ชิ้น` : "สินค้าหมด"}
+        <div class="product-top">
+          ${thumb}
+          <div class="product-head">
+            <div class="product-tags">
+              <span class="status-pill">${escapeHTML(item.category_name || "อื่น ๆ")}</span>
+              <span class="mini-pill ${isApiProduct ? "api" : "stock"}">${isApiProduct ? "API" : "สต๊อก"}</span>
+            </div>
+            <h3 class="product-title">${escapeHTML(item.product_name)}</h3>
+          </div>
         </div>
-        <button class="${hasStock ? "buy-btn" : "soldout-btn"}" ${hasStock ? "" : "disabled"} onclick="buyProduct('${item.product_id}')">
-          ${hasStock ? "กดซื้อสินค้า" : "สินค้าหมด"}
-        </button>
+
+        <div class="product-desc">${escapeHTML(shortDesc)}</div>
+
+        <div class="product-meta">
+          <p class="price">${Number(item.price).toFixed(2)} พอยต์<small>${isApiProduct ? "จัดส่งอัตโนมัติผ่าน API" : "สั่งซื้อจากสต๊อกในระบบ"}</small></p>
+          <div class="stock-badge ${hasStock ? "in-stock" : "out-stock"}">
+            ${isApiProduct ? "พร้อมซื้อผ่าน API" : hasStock ? `พร้อมซื้อ • เหลือ ${stockCount} ชิ้น` : "สินค้าหมด"}
+          </div>
+        </div>
+
+        <div class="product-actions">
+          <button type="button" class="detail-btn" onclick="showProductDetails(decodeURIComponent('${encodedName}'), decodeURIComponent('${encodedDesc}'))">ดูรายละเอียด</button>
+          <button class="${hasStock ? "buy-btn" : "soldout-btn"}" ${hasStock ? "" : "disabled"} onclick="buyProduct('${item.product_id}', '${item.product_type || "stock"}')">
+            ${hasStock ? "กดซื้อสินค้า" : "สินค้าหมด"}
+          </button>
+        </div>
       </div>`;
     }).join("");
 
     document.getElementById("productsGrid").innerHTML = html || "<p>ยังไม่มีสินค้าในหมวดนี้</p>";
   }
 
-  async function buyProduct(productId) {
+
+  async function getEdgeFunctionErrorMessage(error, fallback = "Edge Function ทำงานไม่สำเร็จ") {
+    let message = error?.message || fallback;
+    try {
+      const ctx = error?.context;
+      if (ctx) {
+        const res = typeof ctx.clone === "function" ? ctx.clone() : ctx;
+        const contentType = res.headers?.get?.("content-type") || "";
+        if (contentType.includes("application/json")) {
+          const body = await res.json();
+          message = body?.message || body?.error || JSON.stringify(body);
+        } else if (typeof res.text === "function") {
+          const text = await res.text();
+          if (text) message = text.slice(0, 700);
+        }
+      }
+    } catch (e) {
+      // ใช้ข้อความเดิมจาก Supabase ถ้าอ่าน body ไม่ได้
+    }
+    return message;
+  }
+
+
+
+  async function invokeEdgeWithLogin(functionName, body) {
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+
+    if (sessionError || !accessToken) {
+      return {
+        data: null,
+        error: {
+          message: "กรุณาออกจากระบบแล้วล็อกอินใหม่ก่อนใช้งาน API"
+        }
+      };
+    }
+
+    return await client.functions.invoke(functionName, {
+      body,
+      headers: {
+        Authorization: `Bearer ${accessToken}`
+      }
+    });
+  }
+
+  async function buyProduct(productId, productType = "stock") {
     if (!(await uiConfirm("ยืนยันการซื้อสินค้านี้?", "ยืนยันการซื้อ"))) return;
+
+    if (productType === "api") {
+      showToast("กำลังสั่งซื้อผ่าน API กรุณารอสักครู่...", "success", 2500);
+
+      const { data, error } = await invokeEdgeWithLogin("buy-byshop", { productId });
+
+      if (error) {
+        const msg = await getEdgeFunctionErrorMessage(error, "ซื้อไม่สำเร็จ");
+        showToast(msg, "error", 8000);
+        await loadProfile();
+        await loadOrders();
+        return;
+      }
+
+      if (!data?.success) {
+        showToast(data?.message || "ซื้อไม่สำเร็จ", "error", 5200);
+        await loadProfile();
+        await loadOrders();
+        return;
+      }
+
+      showToast("ซื้อสำเร็จ");
+      await loadProfile();
+      await loadProducts();
+      await loadOrders();
+      await loadCreditLogs();
+
+      showPage("history");
+      return;
+    }
 
     const { data, error } = await client.rpc("buy_product", {
       p_product_id: productId
@@ -2039,6 +2440,7 @@ await loadAdminStockItems();
     await loadProfile();
     await loadProducts();
     await loadOrders();
+    await loadCreditLogs();
 
     showPage("history");
   }
@@ -2056,7 +2458,7 @@ await loadAdminStockItems();
 
     const html = data.map(order => {
       const detailId = `order-detail-${order.id}`;
-      const resultText = order.result_data || "-";
+      const resultHtml = renderOrderProductInfo(order.result_data);
       return `
         <div class="product">
           <p><b>สินค้า:</b> ${escapeHTML(order.products?.name || "-")}</p>
@@ -2064,10 +2466,10 @@ await loadAdminStockItems();
           <p><b>สถานะ:</b> ${escapeHTML(order.status)}</p>
           <p><b>เวลา:</b> ${new Date(order.created_at).toLocaleString("th-TH")}</p>
           <div class="detail-head">
-            <p><b>รายละเอียดที่ได้รับ:</b></p>
+            <p><b>ข้อมูลสินค้า:</b></p>
             <button class="copy-btn" onclick="copyFromElement('${detailId}')">คัดลอก</button>
           </div>
-          <pre id="${detailId}">${escapeHTML(resultText)}</pre>
+          <div id="${detailId}" class="order-result-box">${resultHtml}</div>
         </div>
       `;
     }).join("");
@@ -2075,12 +2477,109 @@ await loadAdminStockItems();
     document.getElementById("ordersList").innerHTML = html || "<p>ยังไม่มีประวัติการซื้อ</p>";
   }
 
-  async function loadAdminProducts() {
+  
+async function syncByShopProducts() {
+  if (currentProfile.role !== "admin") {
+    showToast("เฉพาะแอดมินเท่านั้น", "error");
+    return;
+  }
+
+  const resultBox = document.getElementById("byshopSyncResult");
+
+  const syncSecret = await uiPrompt(
+    "กรอกรหัสซิงก์สินค้า ByShop ที่ตั้งไว้ใน Secret ชื่อ BYSHOP_SYNC_SECRET",
+    "",
+    "รหัสซิงก์ ByShop",
+    "เช่น harjelly-sync-12345"
+  );
+  if (syncSecret === null) return;
+
+  if (!syncSecret.trim()) {
+    showToast("กรุณากรอกรหัสซิงก์", "error");
+    return;
+  }
+
+  const markupPercentText = await uiPrompt(
+    "ต้องการบวกกำไรกี่เปอร์เซ็นต์จากราคาตัวแทน ByShop?\nถ้าไม่ต้องการบวกเพิ่ม ใส่ 0",
+    "0",
+    "ซิงก์สินค้า ByShop",
+    "เช่น 10"
+  );
+  if (markupPercentText === null) return;
+
+  const markupBahtText = await uiPrompt(
+    "ต้องการบวกกำไรเพิ่มแบบจำนวนเงินกี่บาทต่อสินค้า?\nถ้าไม่ต้องการบวกเพิ่ม ใส่ 0",
+    "0",
+    "ซิงก์สินค้า ByShop",
+    "เช่น 5"
+  );
+  if (markupBahtText === null) return;
+
+  const markupPercent = Number(markupPercentText || 0);
+  const markupBaht = Number(markupBahtText || 0);
+
+  if (Number.isNaN(markupPercent) || Number.isNaN(markupBaht)) {
+    showToast("กรอกตัวเลขกำไรไม่ถูกต้อง", "error");
+    return;
+  }
+
+  if (!(await uiConfirm(
+    `ยืนยันซิงก์สินค้า ByShop?\nระบบจะดึงสินค้าเข้าหมวด ByShop API และอัปเดตราคาด้วยสูตร: ราคาตัวแทน + ${markupPercent}% + ${markupBaht} บาท`,
+    "ยืนยันการซิงก์"
+  ))) return;
+
+  if (resultBox) resultBox.innerText = "กำลังซิงก์สินค้า ByShop กรุณารอสักครู่...";
+  showToast("กำลังซิงก์สินค้า ByShop...", "success", 3000);
+
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/sync-byshop-products`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        secret: syncSecret.trim(),
+        markupPercent,
+        markupBaht,
+        categoryName: "ByShop API"
+      })
+    });
+
+    const text = await res.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch (e) {
+      data = { success: false, message: text || "Edge Function ไม่ได้ตอบกลับเป็น JSON" };
+    }
+
+    if (!res.ok || !data?.success) {
+      const msg = data?.message || `ซิงก์สินค้าไม่สำเร็จ (HTTP ${res.status})`;
+      if (resultBox) resultBox.innerText = msg;
+      showToast(msg, "error", 9000);
+      return;
+    }
+
+    const summary = `ซิงก์สำเร็จ: ทั้งหมด ${data.total || 0} รายการ • เพิ่มใหม่ ${data.inserted || 0} • อัปเดต ${data.updated || 0} • ล้มเหลว ${data.failed || 0}`;
+    if (resultBox) resultBox.innerText = summary;
+    showToast(summary, "success", 6000);
+
+    await loadAdminCategories();
+    await loadAdminProducts();
+    await loadProducts();
+  } catch (err) {
+    const msg = err?.message || String(err) || "ซิงก์สินค้าไม่สำเร็จ";
+    if (resultBox) resultBox.innerText = msg;
+    showToast(msg, "error", 9000);
+  }
+}
+
+async function loadAdminProducts() {
   if (currentProfile.role !== "admin") return;
 
   const { data, error } = await client
     .from("products")
-    .select("id, category_id, name, description, image_url, price, product_type, is_active, created_at, categories(name)")
+    .select("id, category_id, name, description, image_url, price, product_type, api_product_id, is_active, created_at, categories(name)")
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -2110,7 +2609,7 @@ function renderAdminProductsList() {
 
   const keyword = (document.getElementById("adminProductSearch")?.value || "").trim().toLowerCase();
   const products = adminProductsCache.filter(p => {
-    const text = [p.name, p.description, p.price, p.product_type, p.is_active ? "เปิดขาย" : "ปิดขาย", p.categories?.name].join(" ").toLowerCase();
+    const text = [p.name, p.description, p.price, p.product_type, p.api_product_id, p.is_active ? "เปิดขาย" : "ปิดขาย", p.categories?.name].join(" ").toLowerCase();
     return !keyword || text.includes(keyword);
   });
 
@@ -2118,7 +2617,7 @@ function renderAdminProductsList() {
     <div class="product">
       <span class="status-pill">${p.is_active ? "เปิดขาย" : "ปิดการขาย"}</span>
       <h3 style="margin-top:12px;">${escapeHTML(p.name)}</h3>
-      <p class="muted">หมวด: ${escapeHTML(p.categories?.name || "ไม่ระบุ")} • ประเภท: ${escapeHTML(p.product_type)}</p>
+      <p class="muted">หมวด: ${escapeHTML(p.categories?.name || "ไม่ระบุ")} • ประเภท: ${escapeHTML(p.product_type)}${p.product_type === "api" ? ` • ByShop ID: ${escapeHTML(p.api_product_id || "ยังไม่ได้ใส่")}` : ""}</p>
       <p>${escapeHTML(p.description || "-")}</p>
       <p class="price">${Number(p.price).toFixed(2)} พอยต์</p>
       <div class="inline-actions">
@@ -2146,6 +2645,7 @@ function startProductEdit(productId) {
   document.getElementById("editProductPrice").value = Number(p.price || 0);
   document.getElementById("editProductImage").value = p.image_url || "";
   document.getElementById("editProductType").value = p.product_type || "stock";
+  if (document.getElementById("editProductApiId")) document.getElementById("editProductApiId").value = p.api_product_id || "";
   document.getElementById("editProductActive").value = String(!!p.is_active);
   document.getElementById("editProductCategory").value = p.category_id || "";
   document.getElementById("productEditPanel").classList.remove("hidden");
@@ -2159,18 +2659,26 @@ function cancelProductEdit() {
 async function adminSaveProductEdit() {
   if (currentProfile.role !== "admin") return;
   const id = document.getElementById("editProductId").value;
+  const productType = document.getElementById("editProductType").value;
+  const apiProductId = document.getElementById("editProductApiId")?.value.trim() || "";
   const payload = {
     category_id: document.getElementById("editProductCategory").value || null,
     name: document.getElementById("editProductName").value.trim(),
     description: document.getElementById("editProductDesc").value.trim(),
     image_url: document.getElementById("editProductImage").value.trim(),
     price: Number(document.getElementById("editProductPrice").value),
-    product_type: document.getElementById("editProductType").value,
+    product_type: productType,
+    api_product_id: productType === "api" ? apiProductId : null,
     is_active: document.getElementById("editProductActive").value === "true"
   };
 
   if (!payload.name || !payload.price) {
     showToast("กรอกชื่อสินค้าและราคาให้ครบ", "error");
+    return;
+  }
+
+  if (productType === "api" && !apiProductId) {
+    showToast("สินค้า API ต้องใส่รหัสสินค้า ByShop", "error");
     return;
   }
 
@@ -2441,9 +2949,15 @@ async function adminAddProduct() {
   const price = Number(document.getElementById("newProductPrice").value);
   const productType = document.getElementById("newProductType").value;
   const imageUrl = document.getElementById("newProductImage")?.value.trim() || "";
+  const apiProductId = document.getElementById("newProductApiId")?.value.trim() || "";
 
   if (!categoryId || !name || !price) {
     showToast("กรอกหมวดสินค้า ชื่อสินค้า และราคาให้ครบ", "error");
+    return;
+  }
+
+  if (productType === "api" && !apiProductId) {
+    showToast("สินค้า API ต้องใส่รหัสสินค้า ByShop", "error");
     return;
   }
 
@@ -2456,6 +2970,7 @@ async function adminAddProduct() {
       image_url: imageUrl,
       price: price,
       product_type: productType,
+      api_product_id: productType === "api" ? apiProductId : null,
       is_active: true
     });
 
@@ -2470,6 +2985,7 @@ async function adminAddProduct() {
   document.getElementById("newProductDesc").value = "";
   document.getElementById("newProductPrice").value = "";
   if (document.getElementById("newProductImage")) document.getElementById("newProductImage").value = "";
+  if (document.getElementById("newProductApiId")) document.getElementById("newProductApiId").value = "";
 
   await loadAdminProducts();
   await loadProducts();
@@ -3109,7 +3625,7 @@ function renderAdminOrders(orders) {
 
   const html = orders.map(order => {
     const detailId = `admin-order-detail-${order.id}`;
-    const resultText = order.result_data || "-";
+    const resultHtml = renderOrderProductInfo(order.result_data);
     return `
       <div class="product">
         <p><b>เลขออเดอร์:</b> ${escapeHTML(order.id.slice(0, 8))}</p>
@@ -3119,10 +3635,10 @@ function renderAdminOrders(orders) {
         <p><b>สถานะ:</b> ${escapeHTML(order.status)}</p>
         <p><b>เวลา:</b> ${new Date(order.created_at).toLocaleString("th-TH")}</p>
         <div class="detail-head">
-          <p><b>รายละเอียดที่ส่งให้ตัวแทน:</b></p>
+          <p><b>ข้อมูลสินค้า:</b></p>
           <button class="copy-btn" onclick="copyFromElement('${detailId}')">คัดลอก</button>
         </div>
-        <pre id="${detailId}">${escapeHTML(resultText)}</pre>
+        <div id="${detailId}" class="order-result-box">${resultHtml}</div>
 
         <button class="secondary" onclick="adminSetOrderStatus('${order.id}', 'success')">ตั้งเป็นสำเร็จ</button>
         <button class="secondary" onclick="adminSetOrderStatus('${order.id}', 'problem')">แจ้งมีปัญหา</button>
