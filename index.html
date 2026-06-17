@@ -1561,8 +1561,24 @@
 
         <div id="adminPanelTopups" class="admin-panel hidden">
           <div class="admin-section full">
-            <h3>🧾 รายการเติมเงินรอตรวจ</h3>
-            <p class="muted">รายการที่ระบบยังไม่อนุมัติอัตโนมัติ แอดมินสามารถเปิดดูสลิปและจัดการเองได้</p>
+            <h3>🧾 ประวัติเติมเงินทั้งหมด</h3>
+            <p class="muted">ดูได้ทั้งรายการรอตรวจ อนุมัติแล้ว และปฏิเสธ พร้อมชื่อสมาชิก ยอดเติม วันที่ และสลิป</p>
+            <div class="admin-list-tools">
+              <div>
+                <label for="adminTopupSearch">ค้นหาประวัติเติมเงิน</label>
+                <input id="adminTopupSearch" type="search" placeholder="ค้นหาชื่อลูกค้า ยอด สถานะ หรือวันที่" oninput="renderAdminTopups()" />
+              </div>
+              <div>
+                <label for="adminTopupStatusFilter">สถานะ</label>
+                <select id="adminTopupStatusFilter" onchange="renderAdminTopups()">
+                  <option value="all">ทุกสถานะ</option>
+                  <option value="pending">รอตรวจ</option>
+                  <option value="approved">อนุมัติแล้ว</option>
+                  <option value="rejected">ปฏิเสธ</option>
+                </select>
+              </div>
+              <button type="button" onclick="clearAdminTopupFilters()">ล้างค้นหา</button>
+            </div>
             <div id="adminTopupsList"></div>
           </div>
         </div>
@@ -1764,6 +1780,7 @@ email2@gmail.com / pass456 / โปรไฟล์ 2 / PIN 2222 / หมด 12-1
   let allCategoriesCache = [];
   let adminProductsCache = [];
   let adminStockCache = [];
+  let adminTopupsCache = [];
 
   function showToast(message, type = "success", duration = 2600) {
     const root = document.getElementById("toastRoot");
@@ -2397,6 +2414,8 @@ await loadAdminStockItems();
   async function buyProduct(productId, productType = "stock") {
     if (!(await uiConfirm("ยืนยันการซื้อสินค้านี้?", "ยืนยันการซื้อ"))) return;
 
+    const creditBeforeBuy = Number(currentProfile?.credit || 0);
+
     if (productType === "api") {
       showToast("กำลังสั่งซื้อผ่าน API กรุณารอสักครู่...", "success", 2500);
 
@@ -2419,6 +2438,9 @@ await loadAdminStockItems();
 
       showToast("ซื้อสำเร็จ");
       await loadProfile();
+      if (Number(currentProfile?.credit || 0) >= creditBeforeBuy) {
+        showToast("คำเตือน: ระบบซื้อสำเร็จแต่เครดิตยังไม่ลด กรุณาเช็ก Edge Function buy-byshop ให้หักเครดิตในฐานข้อมูล", "error", 8500);
+      }
       await loadProducts();
       await loadOrders();
       await loadCreditLogs();
@@ -2438,6 +2460,9 @@ await loadAdminStockItems();
 
     showToast("ซื้อสำเร็จ");
     await loadProfile();
+    if (Number(currentProfile?.credit || 0) >= creditBeforeBuy) {
+      showToast("คำเตือน: ระบบซื้อสำเร็จแต่เครดิตยังไม่ลด กรุณาเช็กฟังก์ชัน buy_product ในฐานข้อมูล", "error", 8500);
+    }
     await loadProducts();
     await loadOrders();
     await loadCreditLogs();
@@ -3277,6 +3302,7 @@ async function loadMyTopups() {
   const { data, error } = await client
     .from("topups")
     .select("id, amount, method, status, slip_status, note, created_at")
+    .eq("user_id", currentUser.id)
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -3305,18 +3331,20 @@ async function loadAdminTopups() {
   const box = document.getElementById("adminTopupsList");
   if (!box) return;
 
+  box.innerHTML = `<p class="muted">กำลังโหลดประวัติเติมเงิน...</p>`;
+
   const { data, error } = await client
     .from("topups")
-    .select("id, user_id, amount, method, slip_url, status, note, created_at, profiles(username)")
-    .eq("status", "pending")
-    .order("created_at", { ascending: true });
+    .select("id, user_id, amount, method, slip_url, status, slip_status, note, created_at, profiles(username, display_name)")
+    .order("created_at", { ascending: false })
+    .limit(200);
 
   if (error) {
     box.innerHTML = "<p>โหลดรายการเติมเงินไม่ได้: " + error.message + "</p>";
     return;
   }
 
-  const rows = await Promise.all(data.map(async (t) => {
+  adminTopupsCache = await Promise.all((data || []).map(async (t) => {
     let slipLink = "-";
 
     if (t.slip_url) {
@@ -3325,24 +3353,81 @@ async function loadAdminTopups() {
         .createSignedUrl(t.slip_url, 60 * 10);
 
       if (!signError && signedData?.signedUrl) {
-        slipLink = `<a href="${signedData.signedUrl}" target="_blank">เปิดดูสลิป</a>`;
+        slipLink = `<a href="${signedData.signedUrl}" target="_blank" rel="noopener">เปิดดูสลิป</a>`;
       }
     }
 
-    return `
-      <div class="product">
-        <p><b>ตัวแทน:</b> ${t.profiles?.username || t.user_id}</p>
-        <p><b>จำนวน:</b> ${Number(t.amount).toFixed(2)} บาท</p>
-        <p><b>สลิป:</b> ${slipLink}</p>
-        <p><b>เวลา:</b> ${new Date(t.created_at).toLocaleString("th-TH")}</p>
-
-        <button onclick="approveTopup('${t.id}')">อนุมัติเติมเครดิต</button>
-        <button class="danger" onclick="rejectTopup('${t.id}')">ปฏิเสธ</button>
-      </div>
-    `;
+    return { ...t, slipLink };
   }));
 
-  box.innerHTML = rows.join("") || "<p>ไม่มีรายการรอตรวจ</p>";
+  renderAdminTopups();
+}
+
+function getTopupStatusText(status) {
+  if (status === "pending") return "รอตรวจ";
+  if (status === "approved" || status === "success" || status === "completed") return "อนุมัติแล้ว";
+  if (status === "rejected") return "ปฏิเสธ";
+  return status || "-";
+}
+
+function renderAdminTopups() {
+  const box = document.getElementById("adminTopupsList");
+  if (!box) return;
+
+  const keyword = (document.getElementById("adminTopupSearch")?.value || "").trim().toLowerCase();
+  const statusFilter = document.getElementById("adminTopupStatusFilter")?.value || "all";
+
+  const rows = adminTopupsCache.filter(t => {
+    const status = t.status || "";
+    const normalizedStatus = (status === "success" || status === "completed") ? "approved" : status;
+    if (statusFilter !== "all" && normalizedStatus !== statusFilter) return false;
+
+    const customerName = t.profiles?.display_name || t.profiles?.username || t.user_id;
+    const dateText = t.created_at ? new Date(t.created_at).toLocaleString("th-TH") : "";
+    const text = [
+      customerName,
+      t.user_id,
+      t.amount,
+      t.method,
+      t.status,
+      t.slip_status,
+      t.note,
+      dateText
+    ].join(" ").toLowerCase();
+
+    return !keyword || text.includes(keyword);
+  });
+
+  box.innerHTML = rows.map(t => {
+    const customerName = t.profiles?.display_name || t.profiles?.username || t.user_id;
+    const isPending = t.status === "pending";
+    const actionButtons = isPending
+      ? `<button onclick="approveTopup('${t.id}')">อนุมัติเติมเครดิต</button>
+         <button class="danger" onclick="rejectTopup('${t.id}')">ปฏิเสธ</button>`
+      : `<span class="muted">รายการนี้จัดการแล้ว</span>`;
+
+    return `
+      <div class="product">
+        <p><b>ลูกค้า:</b> ${escapeHTML(customerName)}</p>
+        <p><b>จำนวนที่เติม:</b> ${Number(t.amount).toFixed(2)} บาท</p>
+        <p><b>สถานะ:</b> ${escapeHTML(getTopupStatusText(t.status))}</p>
+        <p><b>ตรวจสลิป:</b> ${escapeHTML(t.slip_status || "-")}</p>
+        <p><b>ช่องทาง:</b> ${escapeHTML(t.method || "-")}</p>
+        <p><b>วันที่เติม:</b> ${new Date(t.created_at).toLocaleString("th-TH")}</p>
+        <p><b>สลิป:</b> ${t.slipLink}</p>
+        <p><b>หมายเหตุ:</b> ${escapeHTML(t.note || "-")}</p>
+        <div class="inline-actions">${actionButtons}</div>
+      </div>
+    `;
+  }).join("") || "<p>ยังไม่มีประวัติเติมเงินที่ตรงเงื่อนไข</p>";
+}
+
+function clearAdminTopupFilters() {
+  const search = document.getElementById("adminTopupSearch");
+  const status = document.getElementById("adminTopupStatusFilter");
+  if (search) search.value = "";
+  if (status) status.value = "all";
+  renderAdminTopups();
 }
 
 
@@ -3363,6 +3448,8 @@ async function approveTopup(topupId) {
   await loadProfile();
   await loadMyTopups();
   await loadAdminTopups();
+  await loadCreditLogs();
+  await loadAdminMembers();
 }
 
 
